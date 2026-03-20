@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Toyota Jelly Color Picker</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #111; color: #eee; min-height: 100vh; padding: 24px; }
+  h1 { font-size: 1.2rem; font-weight: 600; margin-bottom: 4px; color: #fff; }
+  .sub { font-size: 0.82rem; color: #888; margin-bottom: 24px; }
+  .layout { display: grid; grid-template-columns: 360px 1fr; gap: 24px; max-width: 1100px; }
+  @media (max-width: 720px) { .layout { grid-template-columns: 1fr; } }
+  label { display: block; font-size: 0.78rem; color: #aaa; margin-bottom: 4px; }
+  input, select, textarea { width: 100%; background: #1e1e1e; border: 1px solid #333; color: #eee; border-radius: 6px; padding: 8px 10px; font-size: 0.88rem; outline: none; transition: border-color 0.15s; }
+  input:focus, select:focus { border-color: #eb0a1e; }
+  textarea { resize: vertical; min-height: 64px; font-family: monospace; font-size: 0.8rem; }
+  .field { margin-bottom: 14px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .panel { background: #1a1a1a; border: 1px solid #2a2a2a; border-radius: 10px; padding: 20px; }
+  .panel-title { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: #666; margin-bottom: 16px; }
+  .preview-wrap { background: #0d0d0d; border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 280px; border: 1px solid #2a2a2a; overflow: hidden; }
+  .preview-wrap img { max-width: 100%; max-height: 340px; display: block; transition: opacity 0.2s; }
+  .preview-wrap img.loading { opacity: 0.3; }
+  #preview-label { margin-top: 10px; font-size: 0.8rem; color: #666; text-align: center; }
+  #preview-error { color: #f66; font-size: 0.82rem; padding: 12px; text-align: center; display: none; }
+  .frame-row { display: flex; gap: 8px; align-items: center; }
+  .frame-row input[type=range] { flex: 1; accent-color: #eb0a1e; }
+  .btn { display: inline-block; background: #eb0a1e; color: #fff; border: none; border-radius: 6px; padding: 9px 16px; font-size: 0.86rem; cursor: pointer; font-weight: 600; transition: background 0.15s; width: 100%; margin-top: 4px; }
+  .btn:hover { background: #c8001a; }
+  .btn.secondary { background: #2a2a2a; color: #aaa; }
+  .btn.secondary:hover { background: #333; color: #eee; }
+  .url-out { margin-top: 14px; background: #111; border: 1px solid #2a2a2a; border-radius: 6px; padding: 10px; font-size: 0.75rem; font-family: monospace; color: #f8b0b8; word-break: break-all; min-height: 48px; cursor: pointer; }
+  .copy-hint { font-size: 0.72rem; color: #555; margin-top: 4px; }
+  .color-swatches { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .swatch { width: 28px; height: 28px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; transition: border-color 0.15s, transform 0.1s; }
+  .swatch:hover { transform: scale(1.15); }
+  .swatch.active { border-color: #fff; }
+  .section-sep { border: none; border-top: 1px solid #2a2a2a; margin: 16px 0; }
+  #status-badge { display: inline-block; font-size: 0.72rem; padding: 2px 8px; border-radius: 20px; background: #333; color: #888; margin-left: 8px; vertical-align: middle; }
+  #status-badge.ok  { background: #1a3a1a; color: #5d5; }
+  #status-badge.err { background: #3a1a1a; color: #f66; }
+  .meta-row { font-size: 0.73rem; color: #555; margin-top: 6px; font-family: monospace; }
+  .tbd-note { font-size: 0.72rem; color: #b86; font-style: italic; margin-top: 4px; }
+</style>
+</head>
+<body>
+
+<h1>Toyota Jelly Color Picker <span id="status-badge">idle</span></h1>
+<p class="sub">Select a model + color to build a jelly image URL.</p>
+
+<div class="layout">
+  <div>
+    <div class="panel">
+      <div class="panel-title">Build URL</div>
+      <div class="field">
+        <label>Model</label>
+        <select id="model-sel" onchange="onModelChange()">
+            <option value="camry">Camry</option>
+            <option value="corolla">Corolla</option>
+            <option value="corollahatchback">Corolla Hatchback</option>
+            <option value="corollacross">Corolla Cross</option>
+            <option value="rav4">RAV4</option>
+            <option value="highlander">Highlander</option>
+            <option value="grandhighlander">Grand Highlander</option>
+            <option value="4runner">4Runner</option>
+            <option value="tacoma">Tacoma</option>
+            <option value="tundra">Tundra</option>
+            <option value="sequoia">Sequoia</option>
+            <option value="sienna">Sienna</option>
+            <option value="prius">Prius</option>
+            <option value="bz">bZ4X</option>
+            <option value="bzwoodland">bZ Woodland</option>
+            <option value="c-hr">C-HR</option>
+            <option value="toyotacrown">Crown</option>
+            <option value="toyotacrownsignia">Crown Signia</option>
+            <option value="landcruiser">Land Cruiser</option>
+            <option value="grcorolla">GR Corolla</option>
+            <option value="gr86">GR86</option>
+            <option value="grsupra">GR Supra</option>
+          </select>
+      <hr class="section-sep">
+      <div class="field">
+        <label>Color</label>
+        <select id="color-sel" onchange="onColorSelect()"></select>
+        <div class="color-swatches" id="swatches"></div>
+        <div class="tbd-note" id="tbd-note" style="display:none">⚠ Color code not yet confirmed — URL may not load</div>
+        <div class="meta-row" id="color-meta"></div>
+      </div>
+      <div class="field">
+        <label>Frame <span id="frame-disp">5</span> / <span id="fs-disp">36</span></label>
+        <div class="frame-row">
+          <input type="range" id="frame-range" min="1" max="36" value="5" oninput="onFrameChange()">
+        </div>
+      </div>
+      <button class="btn" onclick="buildAndPreview()">Build & Preview</button>
+      <div class="url-out" id="url-out" title="Click to copy">URL will appear here</div>
+      <div class="copy-hint">Click URL to copy</div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">Preview</div>
+    <div class="preview-wrap">
+      <img id="preview-img" src="" alt="jelly preview" style="display:none">
+      <div id="preview-error">Image failed to load.<br>The grade/trim/code combo may be wrong for this model year.</div>
+      <div id="preview-placeholder" style="color:#444;font-size:0.85rem;">Select a model and color to preview</div>
+    </div>
+    <div id="preview-label"></div>
+  </div>
+</div>
+
+<script>
+const MODEL_DEFAULTS = {
+  "camry":             { label:"Camry",            frame:5, fs:36 },
+  "corolla":           { label:"Corolla",           frame:5, fs:36 },
+  "corollahatchback":  { label:"Corolla Hatchback", frame:5, fs:36 },
+  "corollacross":      { label:"Corolla Cross",     frame:5, fs:36 },
+  "rav4":              { label:"RAV4",              frame:3, fs:36 },
+  "highlander":        { label:"Highlander",        frame:5, fs:36 },
+  "grandhighlander":   { label:"Grand Highlander",  frame:5, fs:36 },
+  "4runner":           { label:"4Runner",           frame:5, fs:36 },
+  "tacoma":            { label:"Tacoma",            frame:5, fs:36 },
+  "tundra":            { label:"Tundra",            frame:6, fs:36 },
+  "sequoia":           { label:"Sequoia",           frame:5, fs:36 },
+  "sienna":            { label:"Sienna",            frame:5, fs:36 },
+  "prius":             { label:"Prius",             frame:5, fs:36 },
+  "bz":                { label:"bZ4X",              frame:5, fs:36 },
+  "bzwoodland":        { label:"bZ Woodland",       frame:5, fs:18 },
+  "c-hr":              { label:"C-HR",              frame:5, fs:36 },
+  "toyotacrown":       { label:"Crown",             frame:5, fs:36 },
+  "toyotacrownsignia": { label:"Crown Signia",      frame:5, fs:36 },
+  "landcruiser":       { label:"Land Cruiser",      frame:7, fs:36 },
+  "grcorolla":         { label:"GR Corolla",        frame:5, fs:36 },
+  "gr86":              { label:"GR86",              frame:5, fs:36 },
+  "grsupra":           { label:"GR Supra",          frame:5, fs:36 },
+};
+
+// Each color entry stores its own grade + trim (from Toyota's photo gallery JSON).
+// tbd:true = color code not confirmed; grade/trim are best-guess.
+const COLORS = [
+  // CAMRY — fully confirmed from Toyota.com 2025/2026 JSON
+  {s:["camry"],                                                         n:"Supersonic Red",                         c:"3U5", hex:"#c82018", g:"nightshade",           t:"2558"},
+  {s:["camry"],                                                         n:"Ice Cap",                                c:"040", hex:"#f0f0ec", g:"nightshade",           t:"2558"},
+  {s:["camry"],                                                         n:"Dark Cosmos",                            c:"8Z3", hex:"#2e3040", g:"xle",                  t:"2560"},
+  {s:["camry"],                                                         n:"Ocean Gem",                              c:"795", hex:"#184558", g:"xle",                  t:"2560"},
+  {s:["camry"],                                                         n:"Heavy Metal",                            c:"1L5", hex:"#535353", g:"xle",                  t:"2560"},
+  {s:["camry"],                                                         n:"Wind Chill Pearl",                       c:"089", hex:"#e3e9e9", g:"xle",                  t:"2560"},
+  {s:["camry"],                                                         n:"Celestial Silver Metallic",              c:"1J9", hex:"#828387", g:"le",                   t:"2559"},
+  {s:["camry"],                                                         n:"Midnight Black Metallic",                c:"218", hex:"#1a1a24", g:"xse",                  t:"2557"},
+  {s:["camry"],                                                         n:"Reservoir Blue",                         c:"8Q4", hex:"#1a1c37", g:"se",                   t:"2561"},
+  {s:["camry"],                                                         n:"Underground",                            c:"1L7", hex:"#7e7b7d", g:"se",                   t:"2561"},
+  {s:["camry"],                                                         n:"Ocean Gem w/ Black roof",                c:"M04", hex:"#184558", g:"xse",                  t:"2557"},
+  {s:["camry"],                                                         n:"Wind Chill Pearl w/ Black roof",         c:"2PS", hex:"#e3e9e9", g:"xse",                  t:"2557"},
+  {s:["camry"],                                                         n:"Supersonic Red w/ Black roof",           c:"2SC", hex:"#c82018", g:"xse",                  t:"2557"},
+  // CROWN — fully confirmed from Toyota.com JSON
+  {s:["toyotacrown"],                                                   n:"Storm Cloud",                            c:"1L6", hex:"#686868", g:"nightshade",           t:"4025"},
+  {s:["toyotacrown"],                                                   n:"Black",                                  c:"202", hex:"#181818", g:"limited",              t:"4020"},
+  {s:["toyotacrown"],                                                   n:"Bronze Age",                             c:"4Y6", hex:"#786040", g:"limited",              t:"4020"},
+  {s:["toyotacrown"],                                                   n:"Oxygen White",                           c:"090", hex:"#f8f8f8", g:"limited",              t:"4020"},
+  {s:["toyotacrown"],                                                   n:"Finish Line Red",                        c:"3U9", hex:"#a81018", g:"limited",              t:"4020"},
+  {s:["toyotacrown"],                                                   n:"Heavy Metal",                            c:"1L5", hex:"#535353", g:"limited",              t:"4020"},
+  {s:["toyotacrown"],                                                   n:"Finish Line Red w/ Black bi-tone",       c:"2ZR", hex:"#a81018", g:"platinum",             t:"4030"},
+  {s:["toyotacrown"],                                                   n:"Oxygen White w/ Black bi-tone",          c:"2XW", hex:"#f8f8f8", g:"platinum",             t:"4030"},
+  {s:["toyotacrown"],                                                   n:"Heavy Metal w/ Black bi-tone",           c:"2ZA", hex:"#535353", g:"platinum",             t:"4030"},
+  {s:["toyotacrown"],                                                   n:"Bronze Age w/ Black bi-tone",            c:"2XZ", hex:"#786040", g:"platinum",             t:"4030"},
+  // SEQUOIA — confirmed limited/7948 from Toyota.com JSON
+  {s:["sequoia"],                                                       n:"Lunar Rock",                             c:"6X3", hex:"#b8a870", g:"limited",              t:"7948"},
+  {s:["sequoia"],                                                       n:"Blueprint",                              c:"8X8", hex:"#283c68", g:"limited",              t:"7948"},
+  {s:["sequoia"],                                                       n:"Celestial Silver Metallic",              c:"1J9", hex:"#828387", g:"limited",              t:"7948"},
+  {s:["sequoia"],                                                       n:"Wind Chill Pearl",                       c:"089", hex:"#e3e9e9", g:"1794edition",          t:"7957"},
+  {s:["sequoia"],                                                       n:"Midnight Black Metallic",                c:"218", hex:"#1a1a24", g:"limited",              t:"7948"},
+  {s:["sequoia"],                                                       n:"Ice Cap",                                c:"040", hex:"#f0f0ec", g:"limited",              t:"7948"},
+  {s:["sequoia"],                                                       n:"Supersonic Red",                         c:"3U5", hex:"#c82018", g:"limited",              t:"7948"},
+  {s:["sequoia"],                                                       n:"Mudbath",                                c:"4Z2", hex:"#7a6a58", g:"limited",              t:"7948"},
+  {s:["sequoia"],                                                       n:"Magnetic Gray Metallic",                 c:"1G3", hex:"#494848", g:"limited",              t:"7948"},
+  {s:["sequoia"],                                                       n:"Wave Maker",                             c:"796", hex:"#2060a0", g:"trdpro",               t:"7953"},
+  // RAV4 — confirmed from Toyota.com 2026 color selector HTML + seriesList JSON
+  // grades: xse=4530, xlepremium=4527, limited=4534, woodland=4437
+  {s:["rav4"],                                                          n:"Storm Cloud w/ Black roof",              c:"M22", hex:"#3d4a59", g:"xse",                  t:"4530"},
+  {s:["rav4"],                                                          n:"Everest",                                c:"6X7", hex:"#243b3c", g:"woodland",             t:"4437"},
+  {s:["rav4"],                                                          n:"Meteor Shower",                          c:"4V8", hex:"#a1a1a1", g:"limited",              t:"4534"},
+  {s:["rav4"],                                                          n:"Urban Rock",                             c:"1M6", hex:"#5b5457", g:"woodland",             t:"4437"},
+  {s:["rav4"],                                                          n:"Wind Chill Pearl",                       c:"089", hex:"#f3f2f2", g:"limited",              t:"4534"},
+  {s:["rav4"],                                                          n:"Storm Cloud",                            c:"1L6", hex:"#3d4a59", g:"limited",              t:"4534"},
+  {s:["rav4"],                                                          n:"Midnight Black Metallic",                c:"218", hex:"#00031e", g:"xlepremium",           t:"4527"},
+  {s:["rav4"],                                                          n:"Ruby Flare Pearl",                       c:"3T3", hex:"#740000", g:"limited",              t:"4534"},
+  {s:["rav4"],                                                          n:"Blueprint",                              c:"8X8", hex:"#1e2548", g:"xlepremium",           t:"4527"},
+  {s:["rav4"],                                                          n:"Ice Cap",                                c:"040", hex:"#ffffff", g:"xlepremium",           t:"4527"},
+  {s:["rav4"],                                                          n:"Wind Chill Pearl w/ Black roof",         c:"2VP", hex:"#f3f2f2", g:"xse",                  t:"4530"},
+  {s:["rav4"],                                                          n:"Meteor Shower w/ Black roof",            c:"2SQ", hex:"#a1a1a1", g:"xse",                  t:"4530"},
+  // COROLLA CROSS — fully confirmed from Toyota.com 2026 JSON
+  {s:["corollacross"],                                                  n:"Wind Chill Pearl",                       c:"089", hex:"#e3e9e9", g:"xle",                  t:"6305"},
+  {s:["corollacross"],                                                  n:"Sonic Silver",                           c:"D10", hex:"#a2a8af", g:"xle",                  t:"6305"},
+  {s:["corollacross"],                                                  n:"Celestite",                              c:"1K3", hex:"#636b79", g:"xle",                  t:"6305"},
+  {s:["corollacross"],                                                  n:"Cavalry Blue",                           c:"8W2", hex:"#2a5180", g:"xle",                  t:"6305"},
+  {s:["corollacross"],                                                  n:"Soul Red Crystal",                       c:"D25", hex:"#80071a", g:"xle",                  t:"6305"},
+  {s:["corollacross"],                                                  n:"Cypress",                                c:"6X5", hex:"#2d4c36", g:"xle",                  t:"6305"},
+  {s:["corollacross"],                                                  n:"Jet Black",                              c:"D11", hex:"#121212", g:"xle",                  t:"6305"},
+  {s:["corollacross"],                                                  n:"Wind Chill Pearl w/ Jet Black roof",     c:"D23", hex:"#e3e9e9", g:"hybridse",             t:"6314"},
+  {s:["corollacross"],                                                  n:"Sonic Silver w/ Jet Black roof",         c:"D17", hex:"#a2a8af", g:"hybridxse",            t:"6316"},
+  {s:["corollacross"],                                                  n:"Cavalry Blue w/ Jet Black roof",         c:"D22", hex:"#2a5180", g:"hybridxse",            t:"6316"},
+  {s:["corollacross"],                                                  n:"Soul Red Crystal w/ Jet Black roof",     c:"D28", hex:"#80071a", g:"hybridse",             t:"6314"},
+  // COROLLA — fully confirmed from Toyota.com 2026 JSON
+  {s:["corolla"],                                                       n:"Celestite",                              c:"1K3", hex:"#636b79", g:"xse",                  t:"1866"},
+  {s:["corolla"],                                                       n:"Blueprint",                              c:"8X8", hex:"#1e2548", g:"hybridse",             t:"1886"},
+  {s:["corolla"],                                                       n:"Wind Chill Pearl",                       c:"089", hex:"#e3e9e9", g:"hybridxle",            t:"1892"},
+  {s:["corolla"],                                                       n:"Ice Cap",                                c:"040", hex:"#ffffff", g:"hybridle",             t:"1882"},
+  {s:["corolla"],                                                       n:"Ruby Flare Pearl",                       c:"3T3", hex:"#740000", g:"hybridse",             t:"1886"},
+  {s:["corolla"],                                                       n:"Classic Silver Metallic",                c:"1F7", hex:"#808080", g:"le",                   t:"1852"},
+  {s:["corolla"],                                                       n:"Midnight Black Metallic",                c:"218", hex:"#1a1a24", g:"hybridse",             t:"1886"},
+  {s:["corolla"],                                                       n:"Underground",                            c:"1L7", hex:"#7e7b7d", g:"hybridse",             t:"1886"},
+
+  {s:["corolla"],                                                       n:"Blueprint w/ Black roof",                c:"2RA", hex:"#1e2548", g:"xse",                  t:"1866"},
+  {s:["corolla"],                                                       n:"Wind Chill Pearl w/ Black roof",         c:"2PS", hex:"#e3e9e9", g:"xse",                  t:"1866"},
+  {s:["corolla"],                                                       n:"Ice Cap w/ Black roof",                  c:"2UE", hex:"#ffffff", g:"xse",                  t:"1866"},
+  {s:["corolla"],                                                       n:"Ruby Flare Pearl w/ Black roof",         c:"2YD", hex:"#740000", g:"xse",                  t:"1866"},
+  {s:["corolla"],                                                       n:"Classic Silver w/ Black roof",           c:"2UF", hex:"#808080", g:"xse",                  t:"1866"},
+  {s:["corolla"],                                                       n:"Celestite w/ Black roof",                c:"2YC", hex:"#636b79", g:"xse",                  t:"1866"},
+  {s:["corolla"],                                                       n:"Underground w/ Black roof",              c:"2YE", hex:"#7e7b7d", g:"xse",                  t:"1866"},
+  // COROLLA HATCHBACK — fully confirmed from Toyota.com 2026 JSON (se=6272, xse=6274, fx=6277)
+  {s:["corollahatchback"],                                              n:"Inferno",                                c:"4Y8", hex:"#d63400", g:"fx",                   t:"6277"},
+  {s:["corollahatchback"],                                              n:"Ice Cap",                                c:"040", hex:"#ffffff", g:"fx",                   t:"6277"},
+  {s:["corollahatchback"],                                              n:"Blue Crush Metallic",                    c:"8W7", hex:"#111d69", g:"fx",                   t:"6277"},
+  {s:["corollahatchback"],                                              n:"Classic Silver Metallic",                c:"1F7", hex:"#808080", g:"se",                   t:"6272"},
+  {s:["corollahatchback"],                                              n:"Finish Line Red",                        c:"3U9", hex:"#a5242d", g:"se",                   t:"6272"},
+  {s:["corollahatchback"],                                              n:"Magnetic Gray Metallic",                 c:"1G3", hex:"#494848", g:"se",                   t:"6272"},
+  {s:["corollahatchback"],                                              n:"Wind Chill Pearl",                       c:"089", hex:"#e3e9e9", g:"se",                   t:"6272"},
+  {s:["corollahatchback"],                                              n:"Midnight Black Metallic",                c:"218", hex:"#1a1a24", g:"xse",                  t:"6274"},
+  {s:["corollahatchback"],                                              n:"Finish Line Red w/ Black roof",          c:"2XM", hex:"#a5242d", g:"xse",                  t:"6274"},
+  {s:["corollahatchback"],                                              n:"Classic Silver w/ Black roof",           c:"2UF", hex:"#808080", g:"xse",                  t:"6274"},
+  {s:["corollahatchback"],                                              n:"Magnetic Gray w/ Black roof",            c:"2QZ", hex:"#494848", g:"xse",                  t:"6274"},
+  {s:["corollahatchback"],                                              n:"Blue Crush w/ Black roof",               c:"2RC", hex:"#111d69", g:"xse",                  t:"6274"},
+  {s:["corollahatchback"],                                              n:"Wind Chill Pearl w/ Black roof",         c:"2PS", hex:"#e3e9e9", g:"xse",                  t:"6274"},
+  // HIGHLANDER — confirmed from Toyota.com 2026 color selector + seriesList JSON
+  // grades: xse=6959, xle=6953, limited=6956, platinum=6957, hybridxle=6965, hybridplatinum=6967
+  {s:["highlander"],                                                    n:"Ruby Flare Pearl",                       c:"3T3", hex:"#740000", g:"xse",                  t:"6959"},
+  {s:["highlander"],                                                    n:"Blueprint",                              c:"8X8", hex:"#1e2548", g:"hybridplatinum",        t:"6967"},
+  {s:["highlander"],                                                    n:"Heavy Metal",                            c:"1L5", hex:"#535353", g:"limited",              t:"6956"},
+  {s:["highlander"],                                                    n:"Wind Chill Pearl",                       c:"089", hex:"#f3f2f2", g:"platinum",             t:"6957"},
+  {s:["highlander"],                                                    n:"Midnight Black Metallic",                c:"218", hex:"#00031e", g:"hybridxle",            t:"6965"},
+  // GRAND HIGHLANDER — confirmed from spinner URLs
+  // grades: hybridmaxplatinum=6732, hybridxle=6716, platinum=6712
+  {s:["grandhighlander"],                                               n:"Heavy Metal",                            c:"1L5", hex:"#535353", g:"hybridmaxplatinum",     t:"6732"},
+  {s:["grandhighlander"],                                               n:"Cement",                                 c:"1H5", hex:"#737882", g:"hybridmaxplatinum",     t:"6732"},
+  {s:["grandhighlander"],                                               n:"Celestial Silver Metallic",              c:"1J9", hex:"#828387", g:"hybridxle",            t:"6716"},
+  {s:["grandhighlander"],                                               n:"Storm Cloud",                            c:"1L6", hex:"#3d4a59", g:"platinum",             t:"6712"},
+  {s:["grandhighlander"],                                               n:"Wind Chill Pearl",                       c:"089", hex:"#f3f2f2", g:"platinum",             t:"6712"},
+  {s:["grandhighlander"],                                               n:"Ruby Flare Pearl",                       c:"3T3", hex:"#740000", g:"platinum",             t:"6712"},
+  {s:["grandhighlander"],                                               n:"Midnight Black Metallic",                c:"218", hex:"#00031e", g:"platinum",             t:"6712"},
+  {s:["grandhighlander"],                                               n:"Blueprint",                              c:"8X8", hex:"#1e2548", g:"platinum",             t:"6712"},
+  // TACOMA — confirmed from spinner URLs
+  // grades: trdpro=7598, trdoff-road=7545, trailhunter=7536, trdsport=7148, trdprerunner=7166, limitedi-forcemax=7534
+  {s:["tacoma"],                                                        n:"Ice Cap w/ Black roof (TRD Pro)",        c:"2MQ", hex:"#f0f0ec", g:"trdpro",               t:"7598"},
+  {s:["tacoma"],                                                        n:"Underground w/ Black roof (TRD Pro)",    c:"2ZW", hex:"#7e7b7d", g:"trdpro",               t:"7598"},
+  {s:["tacoma"],                                                        n:"Bronze Oxide",                           c:"6X1", hex:"#857a6a", g:"trailhunter",          t:"7536"},
+  {s:["tacoma"],                                                        n:"Ice Cap",                                c:"040", hex:"#ffffff", g:"trdoff-road",           t:"7545"},
+  {s:["tacoma"],                                                        n:"Celestial Silver Metallic",              c:"1J9", hex:"#828387", g:"trdsport",             t:"7148"},
+  {s:["tacoma"],                                                        n:"Underground",                            c:"1L7", hex:"#7e7b7d", g:"trdprerunner",         t:"7166"},
+  {s:["tacoma"],                                                        n:"Black",                                  c:"202", hex:"#000000", g:"trailhunter",          t:"7536"},
+  {s:["tacoma"],                                                        n:"Mudbath",                                c:"4Z2", hex:"#604f46", g:"trdoff-road",           t:"7545"},
+  {s:["tacoma"],                                                        n:"Supersonic Red",                         c:"3U5", hex:"#e20500", g:"limitedi-forcemax",     t:"7534"},
+  {s:["tacoma"],                                                        n:"Heritage Blue",                          c:"8X0", hex:"#5091c3", g:"trdsport",             t:"7148"},
+  {s:["tacoma"],                                                        n:"Wind Chill Pearl",                       c:"089", hex:"#e3e9e9", g:"limitedi-forcemax",     t:"7534"},
+  // 4RUNNER — fully confirmed from Toyota.com 2026 JSON
+  // grades: sr5=8642, trdsport=8643, trdsportpremium=8644, trdoff-road=8670,
+  //         trdoff-roadi-forcemax=8628, trdoff-roadpremium=8672,
+  //         trdoff-roadpremiumi-forcemax=8630, limited=8648, limitedi-forcemax=8632,
+  //         platinum=8638, trailhunter=8636, trdpro=8634
+  {s:["4runner"],                                                       n:"Wave Maker",                             c:"796", hex:"#2060a0", g:"trdpro",               t:"8634"},
+  {s:["4runner"],                                                       n:"Everest",                                c:"6X7", hex:"#243b3c", g:"trailhunter",          t:"8636"},
+  {s:["4runner"],                                                       n:"Underground",                            c:"1L7", hex:"#7e7b7d", g:"platinum",             t:"8638"},
+  {s:["4runner"],                                                       n:"Heritage Blue",                          c:"8X0", hex:"#1a3860", g:"trdoff-roadpremiumi-forcemax", t:"8630"},
+  {s:["4runner"],                                                       n:"Cutting Edge",                           c:"1L0", hex:"#787870", g:"trdoff-roadpremiumi-forcemax", t:"8630"},
+  {s:["4runner"],                                                       n:"Black",                                  c:"202", hex:"#181818", g:"platinum",             t:"8638"},
+  {s:["4runner"],                                                       n:"Ice Cap",                                c:"040", hex:"#f0f0ec", g:"trdpro",               t:"8634"},
+  {s:["4runner"],                                                       n:"Wind Chill Pearl",                       c:"089", hex:"#e3e9e9", g:"limited",              t:"8648"},
+  {s:["4runner"],                                                       n:"Supersonic Red",                         c:"3U5", hex:"#c82018", g:"limited",              t:"8648"},
+  // TUNDRA — confirmed from spinner URLs
+  // grades: sr5=8241, limited=8272, platinum=8275, 1794edition=8276, trdpro=8424
+  {s:["tundra"],                                                        n:"Lunar Rock",                             c:"6X3", hex:"#949896", g:"limited",              t:"8272"},
+  {s:["tundra"],                                                        n:"Ice Cap",                                c:"040", hex:"#ffffff", g:"sr5",                  t:"8241"},
+  {s:["tundra"],                                                        n:"Wind Chill Pearl",                       c:"089", hex:"#e3e9e9", g:"limited",              t:"8272"},
+  {s:["tundra"],                                                        n:"Magnetic Gray Metallic",                 c:"1G3", hex:"#494848", g:"limited",              t:"8272"},
+  {s:["tundra"],                                                        n:"Celestial Silver Metallic",              c:"1J9", hex:"#828387", g:"platinum",             t:"8275"},
+  {s:["tundra"],                                                        n:"Midnight Black Metallic",                c:"218", hex:"#00031e", g:"trdpro",               t:"8424"},
+  {s:["tundra"],                                                        n:"Supersonic Red",                         c:"3U5", hex:"#e20500", g:"limited",              t:"8272"},
+  {s:["tundra"],                                                        n:"Mudbath",                                c:"4Z2", hex:"#604f46", g:"1794edition",          t:"8276"},
+  {s:["tundra"],                                                        n:"Wave Maker",                             c:"796", hex:"#0caec6", g:"trdpro",               t:"8424"},
+  {s:["tundra"],                                                        n:"Blueprint",                              c:"8X8", hex:"#1e2548", g:"platinum",             t:"8275"},
+  // SIENNA — confirmed from spinner URLs
+  // grades: woodlandedition=5409, xle=5408, xse=5410, limited=5414, platinum=5419
+  {s:["sienna"],                                                        n:"Cement",                                 c:"1H5", hex:"#737882", g:"woodlandedition",       t:"5409"},
+  {s:["sienna"],                                                        n:"Ruby Flare Pearl",                       c:"3T3", hex:"#740000", g:"xle",                  t:"5408"},
+  {s:["sienna"],                                                        n:"Ice Cap",                                c:"040", hex:"#ffffff", g:"xse",                  t:"5410"},
+  {s:["sienna"],                                                        n:"Wind Chill Pearl",                       c:"089", hex:"#f3f2f2", g:"platinum",             t:"5419"},
+  {s:["sienna"],                                                        n:"Heavy Metal",                            c:"1L5", hex:"#545251", g:"xle",                  t:"5408"},
+  {s:["sienna"],                                                        n:"Midnight Black Metallic",                c:"218", hex:"#00031e", g:"xle",                  t:"5408"},
+  {s:["sienna"],                                                        n:"Cypress",                                c:"6X5", hex:"#2d4c36", g:"limited",              t:"5414"},
+  {s:["sienna"],                                                        n:"Blueprint",                              c:"8X8", hex:"#1e2548", g:"xle",                  t:"5408"},
+  // PRIUS — fully confirmed from Toyota.com 2026 JSON
+  // grades: le=1223, leawd=1263, xle=1225, xleawd=1265,
+  //         nightshadeedition=1216, nightshadeeditionawd=1266, limited=1227, limitedawd=1268
+  {s:["prius"],                                                         n:"Karashi",                                c:"5C5", hex:"#c8a830", g:"nightshadeeditionawd",  t:"1266"},
+  {s:["prius"],                                                         n:"Supersonic Red",                         c:"3U5", hex:"#c82018", g:"limitedawd",            t:"1268"},
+  {s:["prius"],                                                         n:"Cutting Edge",                           c:"1L0", hex:"#787870", g:"limitedawd",            t:"1268"},
+  {s:["prius"],                                                         n:"Guardian Gray",                          c:"1M2", hex:"#808080", g:"limitedawd",            t:"1268"},
+  {s:["prius"],                                                         n:"Midnight Black Metallic",                c:"218", hex:"#1a1a24", g:"limitedawd",            t:"1268"},
+  {s:["prius"],                                                         n:"Reservoir Blue",                         c:"8Q4", hex:"#1a1c37", g:"limitedawd",            t:"1268"},
+  {s:["prius"],                                                         n:"Wind Chill Pearl",                       c:"089", hex:"#e3e9e9", g:"limitedawd",            t:"1268"},
+  // bZ4X — fully confirmed from Toyota.com 2026 JSON (xle=2873, limited=2880)
+  {s:["bz"],                                                            n:"Wind Chill Pearl",                       c:"089", hex:"#e3e9e9", g:"limited",              t:"2880"},
+  {s:["bz"],                                                            n:"Heavy Metal",                            c:"1L5", hex:"#535353", g:"limited",              t:"2880"},
+  {s:["bz"],                                                            n:"Midnight Black Metallic",                c:"218", hex:"#1a1a24", g:"limited",              t:"2880"},
+  {s:["bz"],                                                            n:"Blueprint",                              c:"8X8", hex:"#1e2548", g:"limited",              t:"2880"},
+  {s:["bz"],                                                            n:"Supersonic Red",                         c:"3U5", hex:"#c82018", g:"limited",              t:"2880"},
+  {s:["bz"],                                                            n:"Wind Chill Pearl w/ Black roof",         c:"2PS", hex:"#e3e9e9", g:"limited",              t:"2880"},
+  {s:["bz"],                                                            n:"Heavy Metal w/ Black roof",              c:"2YJ", hex:"#535353", g:"limited",              t:"2880"},
+  {s:["bz"],                                                            n:"Supersonic Red w/ Black roof",           c:"2SC", hex:"#c82018", g:"limited",              t:"2880"},
+  // bZ WOODLAND — grade confirmed, some codes TBD
+  {s:["bzwoodland"],                                                    n:"Stepping Stone",                         c:"D35", hex:"#c0b098", g:"bzwoodlandpremium",     t:"2861"},
+  {s:["bzwoodland"],                                                    n:"Halo",                                   c:"K1X", hex:"#f5f5f5", g:"bzwoodlandpremium",     t:"2861"},
+  {s:["bzwoodland"],                                                    n:"Pavement",                               c:"P8Y", hex:"#909090", g:"bzwoodlandpremium",     t:"2861"},
+  {s:["bzwoodland"],                                                    n:"Raven",                                  c:"D4S", hex:"#1a1a1a", g:"bzwoodlandpremium",     t:"2861"},
+  {s:["bzwoodland"],                                                    n:"Trueno Blue",                            c:"WCH", hex:"#2040a0", g:"bzwoodlandpremium",     t:"2861"},
+  // C-HR — confirmed xse/2419
+  {s:["c-hr"],                                                          n:"Wind Chill Pearl",                       c:"089", hex:"#e3e9e9", g:"xse",                  t:"2419"},
+  {s:["c-hr"],                                                          n:"Overcast",                               c:"6Y1", hex:"#787870", g:"xse",                  t:"2419"},
+  {s:["c-hr"],                                                          n:"Midnight Black Metallic",                c:"218", hex:"#1a1a24", g:"xse",                  t:"2419"},
+  {s:["c-hr"],                                                          n:"Tandoori",                               c:"4Z3", hex:"#c85828", g:"xse",                  t:"2419"},
+  {s:["c-hr"],                                                          n:"Midnight Black on Tandoori",             c:"M67", hex:"#c85828", g:"xse",                  t:"2419"},
+  {s:["c-hr"],                                                          n:"Midnight Black on Cement",               c:"2YY", hex:"#909090", g:"xse",                  t:"2419"},
+  {s:["c-hr"],                                                          n:"Midnight Black on Wind Chill",           c:"2PS", hex:"#e3e9e9", g:"xse",                  t:"2419"},
+  // CROWN SIGNIA — confirmed from Toyota.com 2026 JSON (xle=4040, limited=4041)
+  {s:["toyotacrownsignia"],                                             n:"Storm Cloud",                            c:"1L6", hex:"#3d4a59", g:"limited",              t:"4041"},
+  {s:["toyotacrownsignia"],                                             n:"Bronze Age",                             c:"4Y6", hex:"#936445", g:"limited",              t:"4041"},
+  {s:["toyotacrownsignia"],                                             n:"Oxygen White",                           c:"090", hex:"#ffffc9", g:"xle",                  t:"4040"},
+  {s:["toyotacrownsignia"],                                             n:"Black",                                  c:"202", hex:"#000000", g:"xle",                  t:"4040"},
+  {s:["toyotacrownsignia"],                                             n:"Finish Line Red",                        c:"3U9", hex:"#a11d1d", g:"xle",                  t:"4040"},
+  {s:["toyotacrownsignia"],                                             n:"Storm Cloud w/ Black roof",              c:"2XY", hex:"#3d4a59", g:"limited",              t:"4041"},
+  {s:["toyotacrownsignia"],                                             n:"Oxygen White w/ Black roof",             c:"2XW", hex:"#ffffc9", g:"limited",              t:"4041"},
+  {s:["toyotacrownsignia"],                                             n:"Finish Line Red w/ Black roof",          c:"2ZR", hex:"#a11d1d", g:"limited",              t:"4041"},
+  {s:["toyotacrownsignia"],                                             n:"Bronze Age w/ Black roof",               c:"2XZ", hex:"#936445", g:"limited",              t:"4041"},
+  // LAND CRUISER — confirmed from spinner URLs (landcruiser=6167, landcruiser1958=6165)
+  {s:["landcruiser"],                                                   n:"Trail Dust / Grayscape",                 c:"2ZC", hex:"#9b762d", g:"landcruiser",           t:"6167"},
+  {s:["landcruiser"],                                                   n:"Heritage Blue / Grayscape",              c:"2ZD", hex:"#5091c3", g:"landcruiser",           t:"6167"},
+  {s:["landcruiser"],                                                   n:"Black",                                  c:"202", hex:"#000000", g:"landcruiser1958",        t:"6165"},
+  {s:["landcruiser"],                                                   n:"Wind Chill Pearl",                       c:"089", hex:"#e3e9e9", g:"landcruiser",           t:"6167"},
+  {s:["landcruiser"],                                                   n:"Meteor Shower",                          c:"4V8", hex:"#a1a1a1", g:"landcruiser1958",        t:"6165"},
+  {s:["landcruiser"],                                                   n:"Ice Cap",                                c:"040", hex:"#ffffff", g:"landcruiser1958",        t:"6165"},
+  {s:["landcruiser"],                                                   n:"Underground",                            c:"1L7", hex:"#292a2d", g:"landcruiser",           t:"6167"},
+  {s:["landcruiser"],                                                   n:"Heritage Blue",                          c:"8X0", hex:"#5091c3", g:"landcruiser",           t:"6167"},
+  // GR COROLLA — confirmed from spinner URLs (grcorollapremiumplus=6287, grcorolla=6281)
+  {s:["grcorolla"],                                                     n:"Heavy Metal",                            c:"1L5", hex:"#535353", g:"grcorolla",             t:"6281"},
+  {s:["grcorolla"],                                                     n:"Ice Cap",                                c:"040", hex:"#ffffff", g:"grcorollapremiumplus",  t:"6287"},
+  {s:["grcorolla"],                                                     n:"Black",                                  c:"202", hex:"#000000", g:"grcorolla",             t:"6281"},
+  {s:["grcorolla"],                                                     n:"Supersonic Red",                         c:"3U5", hex:"#e20500", g:"grcorollapremiumplus",  t:"6287"},
+  // GR86 — fully confirmed from Toyota.com 2026 JSON
+  // grades: gr86=6253, gr86premium=6255, gr86yuzuedition=6259
+  {s:["gr86"],                                                          n:"Yuzu Yellow",                            c:"C2Z", hex:"#e8c818", g:"gr86yuzuedition",       t:"6259"},
+  {s:["gr86"],                                                          n:"Raven",                                  c:"D4S", hex:"#1a1a1a", g:"gr86premium",           t:"6255"},
+  {s:["gr86"],                                                          n:"Pavement",                               c:"P8Y", hex:"#909090", g:"gr86premium",           t:"6255"},
+  {s:["gr86"],                                                          n:"Steel",                                  c:"G1U", hex:"#b0b0b0", g:"gr86premium",           t:"6255"},
+  {s:["gr86"],                                                          n:"Halo",                                   c:"K1X", hex:"#f5f5f5", g:"gr86premium",           t:"6255"},
+  {s:["gr86"],                                                          n:"Trueno Blue",                            c:"WCH", hex:"#2040a0", g:"gr86premium",           t:"6255"},
+  {s:["gr86"],                                                          n:"Track bRED",                             c:"DCK", hex:"#c01818", g:"gr86premium",           t:"6255"},
+  // GR SUPRA — fully confirmed from Toyota.com 2026 JSON
+  // grades: 3-0=2372, 3-0premium=2374, mkvfinaledition=2376
+  {s:["grsupra"],                                                       n:"Burnout Matte",                          c:"D12", hex:"#383830", g:"mkvfinaledition",       t:"2376"},
+  {s:["grsupra"],                                                       n:"Undercover Matte",                       c:"D24", hex:"#2a2a30", g:"mkvfinaledition",       t:"2376"},
+  {s:["grsupra"],                                                       n:"Absolute Zero",                          c:"D01", hex:"#f8f8f8", g:"3-0premium",            t:"2374"},
+  {s:["grsupra"],                                                       n:"Nocturnal",                              c:"D04", hex:"#202028", g:"3-0premium",            t:"2374"},
+  {s:["grsupra"],                                                       n:"Renaissance Red 2.0",                    c:"D05", hex:"#c01818", g:"mkvfinaledition",       t:"2376"},
+  {s:["grsupra"],                                                       n:"Stratosphere",                           c:"D13", hex:"#a0c0d8", g:"3-0premium",            t:"2374"},
+];
+
+let currentSeries = "camry";
+let currentColor = null;
+
+function init() {
+  onModelChange();
+  document.getElementById("url-out").addEventListener("click", function() {
+    const t = this.textContent.trim();
+    if (t.startsWith("http")) {
+      navigator.clipboard.writeText(t).then(() => {
+        this.style.borderColor = "#eb0a1e";
+        setTimeout(() => this.style.borderColor = "", 800);
+      });
+    }
+  });
+}
+
+function onModelChange() {
+  currentSeries = document.getElementById("model-sel").value;
+  const cfg = MODEL_DEFAULTS[currentSeries];
+  if (cfg) {
+    document.getElementById("frame-range").max = cfg.fs;
+    document.getElementById("frame-range").value = cfg.frame;
+    document.getElementById("frame-disp").textContent = cfg.frame;
+    document.getElementById("fs-disp").textContent = cfg.fs;
+  }
+  populateColors();
+}
+
+function populateColors() {
+  const sel = document.getElementById("color-sel");
+  const swatchDiv = document.getElementById("swatches");
+  sel.innerHTML = '<option value="">-- pick a color --</option>';
+  swatchDiv.innerHTML = "";
+  currentColor = null;
+
+  const list = COLORS.filter(c => c.s.includes(currentSeries));
+
+  list.forEach(c => {
+    const idx = COLORS.indexOf(c);
+    const opt = document.createElement("option");
+    opt.value = idx;
+    opt.textContent = c.n + (c.tbd ? " ⚠" : "") + (c.c ? ` (${c.c})` : " (TBD)");
+    sel.appendChild(opt);
+
+    const sw = document.createElement("div");
+    sw.className = "swatch";
+    sw.style.background = c.hex;
+    sw.style.opacity = (c.tbd || !c.c) ? "0.4" : "1";
+    sw.title = c.n + (c.tbd ? " — code TBD" : ` — ${c.c}`);
+    sw.dataset.idx = idx;
+    sw.addEventListener("click", () => {
+      sel.value = idx;
+      applyColor(c);
+      document.querySelectorAll(".swatch").forEach(s => s.classList.remove("active"));
+      sw.classList.add("active");
+    });
+    swatchDiv.appendChild(sw);
+  });
+}
+
+function onColorSelect() {
+  const val = document.getElementById("color-sel").value;
+  if (val === "") return;
+  const c = COLORS[parseInt(val)];
+  applyColor(c);
+  document.querySelectorAll(".swatch").forEach(s => {
+    s.classList.toggle("active", s.dataset.idx === val);
+  });
+}
+
+function applyColor(c) {
+  currentColor = c;
+  document.getElementById("tbd-note").style.display = (c.tbd || !c.c) ? "block" : "none";
+  document.getElementById("color-meta").textContent = c.c
+    ? `grade: ${c.g}  ·  trim: ${c.t}  ·  code: ${c.c}`
+    : `grade: ${c.g}  ·  trim: ${c.t}  ·  code: not confirmed`;
+  buildAndPreview();
+}
+
+function onFrameChange() {
+  const v = document.getElementById("frame-range").value;
+  document.getElementById("frame-disp").textContent = v;
+  buildAndPreview();
+}
+
+const BASE = "https://tmna.aemassets.toyota.com/is/image/toyota/toyota/jellies/max/";
+const PARAMS = "?fmt=png-alpha&wid=930&hei=328&qlt=90";
+
+function buildUrl() {
+  if (!currentColor || !currentColor.c) return null;
+  const year  = "2026";
+  const frame = document.getElementById("frame-range").value;
+  const fs    = MODEL_DEFAULTS[currentSeries].fs;
+  const c     = currentColor;
+  return `${BASE}${year}/${currentSeries}/${c.g}/${c.t}/${c.c.toLowerCase()}/${fs}/${frame}.png${PARAMS}`;
+}
+
+function buildAndPreview() {
+  const url   = buildUrl();
+  const outEl = document.getElementById("url-out");
+  const img   = document.getElementById("preview-img");
+  const err   = document.getElementById("preview-error");
+  const ph    = document.getElementById("preview-placeholder");
+  const badge = document.getElementById("status-badge");
+  const label = document.getElementById("preview-label");
+
+  if (!url) {
+    outEl.textContent = currentColor ? "Color code not yet confirmed." : "Select a color.";
+    img.style.display = "none"; err.style.display = "none"; ph.style.display = "block";
+    badge.className = ""; badge.textContent = "idle";
+    return;
+  }
+
+  outEl.textContent = url;
+  img.classList.add("loading"); img.style.display = "block";
+  err.style.display = "none"; ph.style.display = "none";
+  badge.className = ""; badge.textContent = "loading…";
+
+  const c = currentColor;
+  label.textContent = `${MODEL_DEFAULTS[currentSeries]?.label} · ${c.n} · frame ${document.getElementById("frame-range").value}`;
+
+  const t = new Image();
+  t.onload = () => { img.src = url; img.classList.remove("loading"); badge.className = "ok"; badge.textContent = "loaded ✓"; };
+  t.onerror = () => { img.style.display = "none"; err.style.display = "block"; badge.className = "err"; badge.textContent = "not found"; img.classList.remove("loading"); };
+  t.src = url;
+  img.src = url;
+}
+
+function decodeUrl() {
+  const raw = document.getElementById("paste-url").value.trim().split("?")[0];
+  if (!raw) return;
+  const m = raw.match(/jellies\/max\/(\d{4})\/([^/]+)\/([^/]+)\/([^/]+)\/([^/]+)\/([^/]+)\/(\d+)\.png/);
+  if (!m) { alert("Couldn't parse that URL. Make sure it's from tmna.aemassets.toyota.com/jellies/max/..."); return; }
+  const [, year, series, grade, trim, code, fs, frame] = m;
+
+  document.getElementById("year-in").value = year;
+  document.getElementById("frame-range").max = parseInt(fs);
+  document.getElementById("frame-range").value = parseInt(frame);
+  document.getElementById("frame-disp").textContent = frame;
+  document.getElementById("fs-disp").textContent = fs;
+
+  const opts = document.getElementById("model-sel").options;
+  for (let i = 0; i < opts.length; i++) {
+    if (opts[i].value === series) { document.getElementById("model-sel").selectedIndex = i; currentSeries = series; populateColors(); break; }
+  }
+
+  const match = COLORS.find(c => c.c && c.c.toLowerCase() === code.toLowerCase() && c.s.includes(series));
+  if (match) {
+    currentColor = match;
+    const sel = document.getElementById("color-sel");
+    const idx = COLORS.indexOf(match).toString();
+    sel.value = idx;
+    document.querySelectorAll(".swatch").forEach(s => s.classList.toggle("active", s.dataset.idx === idx));
+    applyColor(match);
+  } else {
+    currentColor = { n:`${code} (decoded)`, c:code, hex:"#888", g:grade, t:trim, s:[series] };
+    document.getElementById("color-meta").textContent = `grade: ${grade}  ·  trim: ${trim}  ·  code: ${code}  (from URL)`;
+    buildAndPreview();
+  }
+}
+
+init();
+</script>
+</body>
+</html>

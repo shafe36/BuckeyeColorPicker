@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Honda 360 Color Picker</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: #111;
+    color: #eee;
+    min-height: 100vh;
+    padding: 24px;
+  }
+  h1 { font-size: 1.2rem; font-weight: 600; margin-bottom: 4px; color: #fff; }
+  .sub { font-size: 0.82rem; color: #888; margin-bottom: 24px; }
+  .layout { display: grid; grid-template-columns: 340px 1fr; gap: 24px; max-width: 1100px; }
+  @media (max-width: 720px) { .layout { grid-template-columns: 1fr; } }
+
+  label { display: block; font-size: 0.78rem; color: #aaa; margin-bottom: 4px; }
+  input, select, textarea {
+    width: 100%;
+    background: #1e1e1e;
+    border: 1px solid #333;
+    color: #eee;
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-size: 0.88rem;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  input:focus, select:focus, textarea:focus { border-color: #007dc3; }
+  textarea { resize: vertical; min-height: 64px; font-family: monospace; font-size: 0.8rem; }
+
+  .field { margin-bottom: 14px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+  .panel {
+    background: #1a1a1a;
+    border: 1px solid #2a2a2a;
+    border-radius: 10px;
+    padding: 20px;
+  }
+  .panel-title { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: #666; margin-bottom: 16px; }
+
+  .preview-wrap {
+    background: #0d0d0d;
+    border-radius: 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 320px;
+    position: relative;
+    overflow: hidden;
+    border: 1px solid #2a2a2a;
+  }
+  .preview-wrap img {
+    max-width: 100%;
+    max-height: 360px;
+    display: block;
+    transition: opacity 0.2s;
+  }
+  .preview-wrap img.loading { opacity: 0.3; }
+  #preview-label {
+    margin-top: 10px;
+    font-size: 0.8rem;
+    color: #666;
+    text-align: center;
+  }
+  #preview-error {
+    color: #f66;
+    font-size: 0.82rem;
+    padding: 12px;
+    text-align: center;
+    display: none;
+  }
+
+  .frame-row { display: flex; gap: 8px; align-items: center; }
+  .frame-row input[type=range] { flex: 1; accent-color: #007dc3; }
+  .frame-num { font-size: 0.82rem; color: #aaa; min-width: 36px; text-align: right; }
+
+  .btn {
+    display: inline-block;
+    background: #007dc3;
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    padding: 9px 16px;
+    font-size: 0.86rem;
+    cursor: pointer;
+    font-weight: 600;
+    transition: background 0.15s;
+    width: 100%;
+    margin-top: 4px;
+  }
+  .btn:hover { background: #0092e0; }
+  .btn.secondary { background: #2a2a2a; color: #aaa; }
+  .btn.secondary:hover { background: #333; color: #eee; }
+
+  .url-out {
+    margin-top: 14px;
+    background: #111;
+    border: 1px solid #2a2a2a;
+    border-radius: 6px;
+    padding: 10px;
+    font-size: 0.75rem;
+    font-family: monospace;
+    color: #8be;
+    word-break: break-all;
+    min-height: 48px;
+  }
+  .copy-hint { font-size: 0.72rem; color: #555; margin-top: 4px; }
+
+  .color-swatches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .swatch {
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    cursor: pointer;
+    transition: border-color 0.15s, transform 0.1s;
+    position: relative;
+  }
+  .swatch:hover { transform: scale(1.15); }
+  .swatch.active { border-color: #fff; }
+  .swatch[title] { cursor: pointer; }
+
+  .section-sep { border: none; border-top: 1px solid #2a2a2a; margin: 16px 0; }
+
+  #status-badge {
+    display: inline-block;
+    font-size: 0.72rem;
+    padding: 2px 8px;
+    border-radius: 20px;
+    background: #333;
+    color: #888;
+    margin-left: 8px;
+    vertical-align: middle;
+  }
+  #status-badge.ok { background: #1a3a1a; color: #5d5; }
+  #status-badge.err { background: #3a1a1a; color: #f66; }
+</style>
+</head>
+<body>
+
+<h1>Honda OP-360 Color Picker <span id="status-badge">idle</span></h1>
+<p class="sub">Select a model + color to build a Honda OP-360 URL.</p>
+
+<div class="layout">
+  <!-- LEFT PANEL -->
+  <div>
+    <div class="panel">
+      <div class="panel-title">Build URL</div>
+
+      <div class="field">
+        <label>Model</label>
+        <select id="model-sel" onchange="onModelChange()">
+          <option value="HR-V">HR-V</option>
+          <option value="CR-V">CR-V</option>
+          <option value="Civic Sedan">Civic Sedan</option>
+          <option value="Civic Hatchback">Civic Hatchback</option>
+          <option value="Civic Si">Civic Si</option>
+          <option value="Prelude">Prelude</option>
+          <option value="Accord">Accord</option>
+          <option value="Pilot">Pilot</option>
+          <option value="Odyssey">Odyssey</option>
+          <option value="Passport">Passport</option>
+          <option value="Ridgeline">Ridgeline</option>
+        </select>
+      </div>
+
+      <hr class="section-sep">
+
+      <div class="field">
+        <label>Color Preset <small style="color:#666">(picks for selected model)</small></label>
+        <select id="color-sel" onchange="onColorSelect()"></select>
+        <div class="color-swatches" id="swatches"></div>
+      </div>
+
+      <div class="row">
+        <div class="field">
+          <label>Paint Code</label>
+          <input id="paint-code" type="text" placeholder="G-553P" oninput="buildAndPreview()">
+        </div>
+        <div class="field">
+          <label>Color Name (URL format)</label>
+          <input id="color-name" type="text" placeholder="Nordic_Forest_Pearl" oninput="buildAndPreview()">
+        </div>
+      </div>
+
+      <hr class="section-sep">
+
+      <div class="field">
+        <label>Frame (0001–0036)</label>
+        <div class="frame-row">
+          <input type="range" id="frame-range" min="1" max="36" value="30" oninput="onFrameChange()">
+          <span class="frame-num" id="frame-disp">0030</span>
+        </div>
+      </div>
+
+      <button class="btn" onclick="buildAndPreview()">Build & Preview</button>
+
+      <div class="url-out" id="url-out">URL will appear here</div>
+      <div class="copy-hint">Click URL to copy</div>
+    </div>
+  </div>
+
+  <!-- RIGHT PANEL: PREVIEW -->
+  <div class="panel">
+    <div class="panel-title">Preview</div>
+    <div class="preview-wrap" id="preview-wrap">
+      <img id="preview-img" src="" alt="360 preview" style="display:none">
+      <div id="preview-error">Image failed to load.<br>The paint code or color name may be incorrect,<br>or this combination may not exist on Honda's CDN.</div>
+      <div id="preview-placeholder" style="color:#444;font-size:0.85rem;">Select options and click Build & Preview</div>
+    </div>
+    <div id="preview-label"></div>
+  </div>
+</div>
+
+<script>
+// ─── MODEL CONFIG ────────────────────────────────────────────────────────────
+// All confirmed from actual Honda CDN URLs.
+// folder:   path segment after /Vehicles/{year}/
+// op:       "OP-360" (letter O) or "0P-360" (zero) — Pilot is zero
+// size:     "Large" or "Small" directory
+// slug:     filename slug used in Honda_{year}_{slug}_360_Exterior_...
+// codeJoin: separator between paint code and color name in the FOLDER segment
+//           Pilot uses underscore (NH_883P_...), others use dash (NH-883P_...)
+//           NOTE: This only affects folder, NOT the paint code itself
+// special: true = model needs custom buildUrl logic (see below)
+const MODELS = {
+  "HR-V":           { folder:"HR-V",            op:"OP-360", size:"Large", slug:"HRV",              codeJoin:"-" },
+  "CR-V":           { folder:"CR-V",            op:"OP-360", size:"Large", slug:"CRV",              codeJoin:"-" },
+  "Civic Sedan":    { folder:"civic-sedan",      op:"OP-360", size:"Small", slug:"Civic_Sedan",      codeJoin:"-" },
+  "Civic Hatchback":{ folder:"civic-hatchback",  op:"OP-360", size:"Small", slug:"Civic_Hatchback",  codeJoin:"-" },
+  "Civic Si":       { folder:"civic-si-sedan",   op:"OP-360", size:"Large", slug:"Civic_Si",         codeJoin:"-" },
+  "Prelude":        { folder:"Prelude",          op:"360/v2", size:"Large", slug:"Prelude",          codeJoin:"_", special:"prelude" },
+  "Accord":         { folder:"accord-sedan",     op:"OP-360", size:"Large", slug:"Accord",           codeJoin:"-" },
+  "Pilot":          { folder:"Pilot",            op:"0P-360", size:"Large", slug:"Pilot",            codeJoin:"_" },
+  "Odyssey":        { folder:"Odyssey",          op:"OP-360", size:"Large", slug:"Odyssey",          codeJoin:"-" },
+  "Passport":       { folder:"Passport",         op:"OP-360", size:"Large", slug:"Passport",         codeJoin:"-" },
+  "Ridgeline":      { folder:"ridgeline",        op:"OP-360", size:"Small", slug:"Ridgeline",        codeJoin:"_", special:"ridgeline" },
+};
+
+// ─── COLOR DATA ──────────────────────────────────────────────────────────────
+// SOURCE: Honda internal ordering guide (March 2026) + confirmed CDN URLs.
+// CDN quirks handled in buildUrl() via OVERRIDES table.
+const COLORS = [
+  // Shared — most models
+  { name:"Platinum_White_Pearl",       code:"NH-883P", hex:"#f0f0ee", models:["HR-V","CR-V","Civic Sedan","Civic Hatchback","Civic Si","Accord","Pilot","Odyssey","Passport","Ridgeline"] },
+  { name:"Crystal_Black_Pearl",        code:"NH-731P", hex:"#18181a", models:["HR-V","CR-V","Civic Sedan","Civic Hatchback","Civic Si","Prelude","Accord","Pilot","Odyssey","Passport","Ridgeline"] },
+  { name:"Solar_Silver_Metallic",      code:"NH-932M", hex:"#b8b8b0", models:["HR-V","CR-V","Civic Hatchback","Accord","Pilot","Odyssey","Ridgeline"] },
+  { name:"Modern_Steel_Metallic",      code:"NH-797M", hex:"#585858", models:["HR-V","Pilot","Odyssey","Passport","Ridgeline"] },
+  { name:"Urban_Gray_Pearl",           code:"NH-912P", hex:"#72727a", models:["HR-V","CR-V","Civic Sedan","Civic Hatchback","Civic Si","Accord"] },
+  { name:"Meteorite_Gray_Metallic",    code:"NH-904M", hex:"#505050", models:["CR-V","Civic Sedan","Civic Hatchback","Prelude","Accord"] },
+  { name:"Sonic_Gray_Pearl",           code:"NH-877P", hex:"#6e6e76", models:["Pilot","Odyssey","Passport","Ridgeline"] },
+  { name:"Radiant_Red_Metallic",       code:"R-569M",  hex:"#9e1616", models:["CR-V","Accord"] },
+  { name:"Radiant_Red_Metallic_II",    code:"R-580M",  hex:"#a01414", models:["Pilot","Odyssey","Passport","Ridgeline"] },
+  { name:"Smoke_Blue_Pearl",           code:"B-642P",  hex:"#3a5068", models:["Pilot","Odyssey"] },
+  { name:"Ash_Green_Metallic",         code:"G-545M",  hex:"#586848", models:["CR-V","Pilot","Passport","Ridgeline"] },
+  { name:"Canyon_River_Blue_Metallic", code:"B-640M",  hex:"#2e4c68", models:["CR-V","Accord"] },
+  // HR-V exclusives
+  { name:"Nordic_Forest_Pearl",        code:"G-553P",  hex:"#4a6040", models:["HR-V"] },
+  { name:"Boost_Blue_Pearl",           code:"B-637P",  hex:"#1a4a88", models:["HR-V","Civic Hatchback","Prelude"] },
+  { name:"Milano_Red",                 code:"R-81",    hex:"#c0201c", models:["HR-V"] },
+  // Civic Sedan exclusive — code confirmed as B-645 (no trailing P)
+  { name:"Blue_Lagoon_Pearl",          code:"B-645",   hex:"#2858a0", models:["Civic Sedan"] },
+  // Civic Hatchback exclusive
+  { name:"Sand_Dune_Pearl",            code:"YR-662P", hex:"#b8a878", models:["Civic Hatchback"] },
+  // Civic / Prelude shared
+  { name:"Rallye_Red",                 code:"R-513",   hex:"#c01818", models:["Civic Sedan","Civic Hatchback","Civic Si","Prelude"] },
+  // Prelude exclusive — code NH-937P confirmed, it's a 2-tone
+  { name:"Winter_Frost_Pearl",         code:"NH-937P", hex:"#e8e8e4", models:["Prelude"] },
+  // Accord exclusive
+  { name:"Still_Night_Pearl",          code:"B-575P",  hex:"#0e1a2e", models:["Accord"] },
+  // Passport exclusives
+  { name:"Obsidian_Blue_Pearl",        code:"B-588P",  hex:"#1c2c48", models:["Passport"] },
+  { name:"Sunset_Orange",              code:"YR-585",  hex:"#cc5020", models:["Passport"] },
+];
+
+// ─── STATE ──────────────────────────────────────────────────────────────────
+let currentModel = "HR-V";
+
+// ─── INIT ────────────────────────────────────────────────────────────────────
+function init() {
+  onModelChange();
+  // click URL to copy
+  document.getElementById("url-out").addEventListener("click", function() {
+    const t = this.textContent.trim();
+    if (t && t !== "URL will appear here") {
+      navigator.clipboard.writeText(t).then(() => {
+        this.style.borderColor = "#007dc3";
+        setTimeout(() => this.style.borderColor = "", 800);
+      });
+    }
+  });
+}
+
+function onModelChange() {
+  currentModel = document.getElementById("model-sel").value;
+  populateColors();
+  buildAndPreview();
+}
+
+function populateColors() {
+  const sel = document.getElementById("color-sel");
+  const swatchDiv = document.getElementById("swatches");
+  sel.innerHTML = '<option value="">-- pick a preset --</option>';
+  swatchDiv.innerHTML = "";
+
+  const seen = new Set();
+  const list = COLORS.filter(c => c.models.length === 0 || c.models.includes(currentModel));
+  // dedupe by code
+  const deduped = list.filter(c => {
+    if (seen.has(c.code)) return false;
+    seen.add(c.code); return true;
+  });
+
+  deduped.forEach(c => {
+    const opt = document.createElement("option");
+    opt.value = c.code + "|" + c.name;
+    opt.textContent = c.name.replace(/_/g," ") + " (" + c.code + ")";
+    sel.appendChild(opt);
+
+    const sw = document.createElement("div");
+    sw.className = "swatch";
+    sw.style.background = c.hex;
+    sw.title = c.name.replace(/_/g," ") + " — " + c.code;
+    sw.dataset.val = c.code + "|" + c.name;
+    sw.addEventListener("click", () => {
+      document.getElementById("color-sel").value = c.code + "|" + c.name;
+      applyColorPreset(c.code, c.name);
+      document.querySelectorAll(".swatch").forEach(s => s.classList.remove("active"));
+      sw.classList.add("active");
+    });
+    swatchDiv.appendChild(sw);
+  });
+}
+
+function onColorSelect() {
+  const val = document.getElementById("color-sel").value;
+  if (!val) return;
+  const [code, name] = val.split("|");
+  applyColorPreset(code, name);
+  document.querySelectorAll(".swatch").forEach(s => {
+    s.classList.toggle("active", s.dataset.val === val);
+  });
+}
+
+function applyColorPreset(code, name) {
+  document.getElementById("paint-code").value = code;
+  document.getElementById("color-name").value = name;
+  buildAndPreview();
+}
+
+function onFrameChange() {
+  const v = document.getElementById("frame-range").value;
+  document.getElementById("frame-disp").textContent = String(v).padStart(4,"0");
+  buildAndPreview();
+}
+
+// ─── URL BUILDER ─────────────────────────────────────────────────────────────
+// Honda's CDN is inconsistent. Some models/colors use truncated names, typos,
+// hyphens instead of underscores, or different names in folder vs filename.
+// OVERRIDES table maps model+colorName → { folderName, fileName, code }
+// Any field omitted falls back to the standard pattern.
+const OVERRIDES = {
+  // Civic Sedan: Blue Lagoon code has no trailing P
+  "Civic Sedan|Blue_Lagoon_Pearl":          { code:"B-645" },
+  // Civic Si: Urban Gray folder truncates to "Urban_Gray", filename keeps full "Urban_Gray_Pearl"
+  "Civic Si|Urban_Gray_Pearl":              { folderName:"Urban_Gray" },
+  // Prelude: Rallye Red → "Rally_Red" (one L) in both folder and filename
+  "Prelude|Rallye_Red":                     { folderName:"Rally_Red", fileName:"Rally_Red" },
+  // Prelude: Meteorite → Honda typo "Meteorid_Gray_Metallic" in both
+  "Prelude|Meteorite_Gray_Metallic":        { folderName:"Meteorid_Gray_Metallic", fileName:"Meteorid_Gray_Metallic" },
+  // Prelude: Winter Frost is a 2-tone with extended name
+  "Prelude|Winter_Frost_Pearl":             { folderName:"Winter_Frost_Pearl_2_Tone", fileName:"Winter_Frost_Pearl_2_Tone" },
+  // Pilot: Radiant Red II uses lowercase "ll" (not Roman numeral II)
+  "Pilot|Radiant_Red_Metallic_II":          { folderName:"Radiant_Red_Metallic_ll", fileName:"Radiant_Red_Metallic_ll" },
+  // Pilot: Solar Silver has a completely different CDN name
+  "Pilot|Solar_Silver_Metallic":            { folderName:"Solar_Reflections_Silver", fileName:"Solar_Reflections_Silver" },
+  // Odyssey: confirmed colors use hyphens in folder, underscores in filename
+  "Odyssey|Modern_Steel_Metallic":          { folderName:"Modern-Steel-Metallic" },
+  "Odyssey|Crystal_Black_Pearl":            { folderName:"Crystal-Black-Pearl" },
+  "Odyssey|Smoke_Blue_Pearl":               { folderName:"Smoke-Blue-Pearl" },
+
+  // Odyssey Solar Silver: Small (all others Large)
+  "Odyssey|Solar_Silver_Metallic":          { size:"Small" },
+  // Ridgeline: confirmed URLs show truncated folder names, camelCase filenames, per-color sizes
+  "Ridgeline|Crystal_Black_Pearl":          { fileName:"CrystalBlackPearl" },                                     // size Small (default)
+  "Ridgeline|Platinum_White_Pearl":         { fileName:"PlatinumWhitePearl" },                                    // size Small (default)
+  "Ridgeline|Solar_Silver_Metallic":        { folderName:"Solar_Silver",    fileName:"SolarSilver" },             // confirmed Small
+  "Ridgeline|Modern_Steel_Metallic":        { fileName:"ModernSteelMetallic" },                                   // unconfirmed, assumed Small
+  "Ridgeline|Sonic_Gray_Pearl":             { folderName:"Sonic_Gray",      fileName:"SonicGray", size:"Large" }, // confirmed Large
+  "Ridgeline|Radiant_Red_Metallic_II":      { fileName:"RadiantRedMetallicII" },                                  // confirmed Small
+  "Ridgeline|Ash_Green_Metallic":           { folderName:"Ash_Green",       fileName:"AshGreen" },                // confirmed Large (from original URL)
+};
+
+function buildUrl() {
+  const model = document.getElementById("model-sel").value;
+  const cfg = MODELS[model];
+  if (!cfg) return null;
+
+  const year = "2026";
+  const paintCode = document.getElementById("paint-code").value.trim();
+  const colorName = document.getElementById("color-name").value.trim();
+  const frame = String(document.getElementById("frame-range").value).padStart(4,"0");
+
+  if (!paintCode || !colorName) return null;
+
+  const base = "https://automobiles.honda.com/-/media/Honda-Automobiles/Vehicles";
+
+  // Check for per-model/color overrides
+  const overrideKey = `${model}|${colorName}`;
+  const ov = OVERRIDES[overrideKey] || {};
+
+  // Resolve effective values — override can supply code, folderName, fileName, size
+  const effectiveCode = ov.code || paintCode;
+  const folderCode = cfg.codeJoin === "_" ? effectiveCode.replace(/-/g, "_") : effectiveCode;
+  const folderColorName = ov.folderName || colorName;
+  const fileColorName   = ov.fileName   || colorName;
+  const size            = ov.size       || cfg.size;
+
+  // Prelude: unique /360/v2/ path structure
+  if (cfg.special === "prelude") {
+    return `${base}/${year}/${cfg.folder}/360/v2/${folderCode}_${folderColorName}/${size}/Honda_${year}_${cfg.slug}_360_Exterior_${fileColorName}_${frame}.png`;
+  }
+
+  // Standard pattern (covers all other models including Ridgeline with overrides)
+  return `${base}/${year}/${cfg.folder}/${cfg.op}/${folderCode}_${folderColorName}/${size}/Honda_${year}_${cfg.slug}_360_Exterior_${fileColorName}_${frame}.png`;
+}
+
+function buildAndPreview() {
+  const url = buildUrl();
+  const outEl = document.getElementById("url-out");
+  const img = document.getElementById("preview-img");
+  const err = document.getElementById("preview-error");
+  const placeholder = document.getElementById("preview-placeholder");
+  const badge = document.getElementById("status-badge");
+  const label = document.getElementById("preview-label");
+
+  if (!url) {
+    outEl.textContent = "Fill in paint code and color name.";
+    return;
+  }
+
+  outEl.textContent = url;
+
+  // Preview
+  img.classList.add("loading");
+  img.style.display = "block";
+  err.style.display = "none";
+  placeholder.style.display = "none";
+  badge.className = ""; badge.textContent = "loading…";
+
+  const paintCode = document.getElementById("paint-code").value.trim();
+  const colorName = document.getElementById("color-name").value.trim().replace(/_/g," ");
+  const frame = document.getElementById("frame-disp").textContent;
+  label.textContent = `${colorName} (${paintCode}) · Frame ${frame}`;
+
+  const testImg = new Image();
+  testImg.onload = () => {
+    img.src = url;
+    img.classList.remove("loading");
+    badge.className = "ok"; badge.textContent = "loaded ✓";
+  };
+  testImg.onerror = () => {
+    img.style.display = "none";
+    err.style.display = "block";
+    badge.className = "err"; badge.textContent = "not found";
+    img.classList.remove("loading");
+  };
+  testImg.src = url;
+  img.src = url;
+}
+
+// ─── DECODE ──────────────────────────────────────────────────────────────────
+// Reverse-lookup: folder name → model key
+const FOLDER_TO_MODEL = {};
+Object.entries(MODELS).forEach(([key, cfg]) => { FOLDER_TO_MODEL[cfg.folder] = key; });
+
+function decodeUrl() {
+  const raw = document.getElementById("paste-url").value.trim().split("?")[0]; // strip ?sc_lang=en
+  if (!raw) return;
+
+  // Extract year and folder name after /Vehicles/{year}/
+  const yearFolderMatch = raw.match(/Vehicles\/(\d{4})\/([^/]+)\//);
+  if (!yearFolderMatch) { alert("Couldn't parse that URL. Make sure it's a Honda OP-360 URL."); return; }
+  const year = yearFolderMatch[1];
+  const folderName = yearFolderMatch[2];
+
+  // Extract the color folder segment — works for both OP-360 and 0P-360
+  const colorFolderMatch = raw.match(/[O0]P-360\/([^/]+)\//);
+  if (!colorFolderMatch) { alert("Couldn't find OP-360 segment in URL."); return; }
+  const colorFolder = colorFolderMatch[1]; // e.g. "G-553P_Nordic_Forest_Pearl" or "NH_883P_Platinum_White_Pearl"
+
+  // Split paint code from color name at first underscore
+  const firstUnderscore = colorFolder.indexOf("_");
+  if (firstUnderscore === -1) { alert("Couldn't parse paint code from URL."); return; }
+  let paintCode = colorFolder.substring(0, firstUnderscore);
+  const colorName = colorFolder.substring(firstUnderscore + 1);
+
+  // Pilot stores code with underscores (NH_883P) — convert back to dashes for the input field
+  paintCode = paintCode.replace(/_/g, "-");
+
+  // Extract frame number from filename
+  const frameMatch = raw.match(/_(\d{4})\.png/);
+  const frame = frameMatch ? frameMatch[1] : "0030";
+
+  // Map folder to model key
+  const modelKey = FOLDER_TO_MODEL[folderName] || null;
+
+  // Apply values
+  document.getElementById("year-in").value = year;
+  document.getElementById("paint-code").value = paintCode;
+  document.getElementById("color-name").value = colorName;
+  document.getElementById("frame-range").value = parseInt(frame);
+  document.getElementById("frame-disp").textContent = frame;
+
+  if (modelKey) {
+    const opts = document.getElementById("model-sel").options;
+    for (let i = 0; i < opts.length; i++) {
+      if (opts[i].value === modelKey) {
+        document.getElementById("model-sel").selectedIndex = i;
+        currentModel = modelKey;
+        populateColors();
+        break;
+      }
+    }
+  }
+
+  buildAndPreview();
+}
+
+init();
+</script>
+</body>
+</html>
